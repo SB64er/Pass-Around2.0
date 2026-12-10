@@ -1,0 +1,11 @@
+# Minimale Konfiguration für die Supabase CLI (`supabase link`, `supabase db push`, `supabase start`).
+project_id = "pass-around"
+
+[api]
+schemas = ["public"]
+
+[db]
+major_version = 15
+
+[realtime]
+enabled = true
