@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 /**
- * Importiert die Original-Kartenliste (data/Pass_Around_Kartenliste.txt)
- * und erzeugt daraus src/data/originalCards.ts.
+ * Importiert die Original-Kartenliste (data/Pass_Around_Kartenliste.txt) und erzeugt:
+ *   - src/data/standardDecks.ts                         (Frontend, offline verfügbar)
+ *   - supabase/migrations/20261210000300_standard_decks.sql (Backend, Standarddecks)
  *
  * Regeln:
- *  - Fragetexte und Kategorienamen werden 1:1 übernommen (keine Änderungen).
- *  - Jede Karte erhält eine stabile, eindeutige ID: <kategorie-slug>-<laufnummer>.
- *  - Das Skript bricht ab, wenn die Anzahl Karten/Kategorien nicht mit den
- *    Angaben in der Datei übereinstimmt.
+ *  - Fragetexte und Themennamen werden 1:1 übernommen (keine Änderungen).
+ *  - Jedes Thema wird ein Standarddeck mit stabiler ID std<N> (Reihenfolge der Datei),
+ *    jede Karte erhält die stabile ID s<N>-<M> (wie im bestätigten Prototyp).
+ *  - Abbruch, wenn die Anzahl Karten/Themen nicht mit den Angaben in der Datei übereinstimmt.
  *
- * Neue Original-Karten: In der TXT-Datei unten in der passenden Kategorie
- * ergänzen (Zähler in Klammern anpassen) und `npm run cards:import` ausführen.
- * Bestehende IDs bleiben dabei stabil, solange die Reihenfolge erhalten bleibt.
+ * Neue Karten: In der TXT-Datei unten im passenden Thema ergänzen (Zähler anpassen), Skript
+ * ausführen und die erzeugte SQL-Datei als NEUE Migration einspielen (bestehende Migrationen
+ * nach dem ersten Deployment nicht mehr verändern – Skript dann mit --migration <name> aufrufen).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -19,36 +20,29 @@ import { dirname, resolve } from 'node:path';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const src = resolve(root, 'data/Pass_Around_Kartenliste.txt');
-const out = resolve(root, 'src/data/originalCards.ts');
+const outTs = resolve(root, 'src/data/standardDecks.ts');
+const migArg = process.argv.indexOf('--migration');
+const outSql = resolve(
+  root,
+  'supabase/migrations',
+  migArg > 0 ? process.argv[migArg + 1] : '20261210000300_standard_decks.sql',
+);
 
-/** Farbpalette (iOS-Systemfarben) – Reihenfolge entspricht den Kategorien. */
-const COLORS = [
-  '#30D158', '#64D2FF', '#0A84FF', '#FF9F0A', '#BF5AF2', '#FF375F',
-  '#FFD60A', '#AC8E68', '#5E5CE6', '#FF453A', '#66D4CF', '#A3E635',
-];
-
-export function slugify(name) {
-  return name
-    .toLowerCase()
-    .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue')
-    .replace(/&/g, ' ')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
+/** Deckfarben aus dem bestätigten Prototyp (HUES). */
+export const HUES = ['#9fe870', '#b7a6ff', '#ffb86b', '#ff8fa3', '#7fd8ff', '#ffd866', '#c3f5a0', '#f7a8ff', '#8ef0d0', '#ffcf9e', '#a8c8ff', '#e2f56b'];
 
 export function parseCardList(text) {
   const lines = text.split(/\r?\n/);
   const header = lines.find((l) => /\d+\s+Karten\s*\|\s*\d+\s+Kategorien/.test(l));
   if (!header) throw new Error('Kopfzeile «NN Karten | NN Kategorien» nicht gefunden');
   const [, totalCards, totalCats] = header.match(/(\d+)\s+Karten\s*\|\s*(\d+)\s+Kategorien/).map(Number);
-
   const categories = [];
   let current = null;
   for (const raw of lines) {
     const line = raw.trimEnd();
     const cat = line.match(/^(\d+)\.\s+(.+?)\s+\((\d+)\)$/);
     if (cat) {
-      current = { order: Number(cat[1]), name: cat[2], expected: Number(cat[3]), questions: [] };
+      current = { name: cat[2], expected: Number(cat[3]), questions: [] };
       categories.push(current);
       continue;
     }
@@ -57,46 +51,58 @@ export function parseCardList(text) {
       current.questions.push(line.slice(2));
     }
   }
-  if (categories.length !== totalCats) {
-    throw new Error(`Erwartet ${totalCats} Kategorien, gefunden ${categories.length}`);
-  }
+  if (categories.length !== totalCats) throw new Error(`Erwartet ${totalCats} Kategorien, gefunden ${categories.length}`);
   for (const c of categories) {
-    if (c.questions.length !== c.expected) {
-      throw new Error(`Kategorie «${c.name}»: erwartet ${c.expected}, gefunden ${c.questions.length}`);
-    }
+    if (c.questions.length !== c.expected) throw new Error(`«${c.name}»: erwartet ${c.expected}, gefunden ${c.questions.length}`);
   }
   const count = categories.reduce((n, c) => n + c.questions.length, 0);
   if (count !== totalCards) throw new Error(`Erwartet ${totalCards} Karten, gefunden ${count}`);
-  return { totalCards, totalCats, categories };
+  return categories;
 }
 
-function main() {
-  const { categories } = parseCardList(readFileSync(src, 'utf8'));
-  const cats = categories.map((c, i) => ({
-    id: slugify(c.name),
+export function buildDecks(categories) {
+  return categories.map((c, i) => ({
+    id: `std${i + 1}`,
     name: c.name,
-    color: COLORS[i % COLORS.length],
+    color: HUES[i % HUES.length],
+    cards: c.questions.map((q, j) => ({ id: `s${i + 1}-${j + 1}`, text: q })),
   }));
-  const cards = categories.flatMap((c, i) =>
-    c.questions.map((q, k) => ({
-      id: `${cats[i].id}-${String(k + 1).padStart(2, '0')}`,
-      category: cats[i].id,
-      text: q,
-    })),
+}
+
+const sq = (s) => `'${String(s).replace(/'/g, "''")}'`;
+
+function main() {
+  const decks = buildDecks(parseCardList(readFileSync(src, 'utf8')));
+  const total = decks.reduce((n, d) => n + d.cards.length, 0);
+  writeFileSync(
+    outTs,
+    `// AUTOMATISCH ERZEUGT von scripts/import-cards.mjs – nicht von Hand bearbeiten.
+// Quelle: data/Pass_Around_Kartenliste.txt (${total} Karten, ${decks.length} Standarddecks)
+import type { StdDeck } from '../game/types';
+
+export const STANDARD_DECKS: readonly StdDeck[] = ${JSON.stringify(decks, null, 2)};
+`,
   );
-  const ids = new Set(cards.map((c) => c.id));
-  if (ids.size !== cards.length) throw new Error('Doppelte Karten-IDs');
-
-  const body = `// AUTOMATISCH ERZEUGT von scripts/import-cards.mjs – nicht von Hand bearbeiten.
-// Quelle: data/Pass_Around_Kartenliste.txt (${cards.length} Karten, ${cats.length} Kategorien)
-import type { Card, Category } from '../game/types';
-
-export const ORIGINAL_CATEGORIES: readonly Category[] = ${JSON.stringify(cats, null, 2)};
-
-export const ORIGINAL_CARDS: readonly Card[] = ${JSON.stringify(cards, null, 2)};
-`;
-  writeFileSync(out, body);
-  console.log(`✓ ${cards.length} Karten in ${cats.length} Kategorien nach ${out} geschrieben`);
+  const rows = [];
+  decks.forEach((d, i) => {
+    rows.push(
+      `insert into public.decks (id, owner_id, kind, name, color, version) values (${sq(d.id)}, null, 'std', ${sq(d.name)}, ${sq(d.color)}, 1)\n  on conflict (id) do update set name = excluded.name, color = excluded.color, updated_at = now();`,
+    );
+    d.cards.forEach((c, j) =>
+      rows.push(
+        `insert into public.deck_cards (id, deck_id, text, pos) values (${sq(c.id)}, ${sq(d.id)}, ${sq(c.text)}, ${j + 1})\n  on conflict (id) do update set text = excluded.text, pos = excluded.pos, updated_at = now();`,
+      ),
+    );
+    void i;
+  });
+  writeFileSync(
+    outSql,
+    `-- AUTOMATISCH ERZEUGT von scripts/import-cards.mjs – Standarddecks (${total} Karten, ${decks.length} Decks).
+-- Quelle: data/Pass_Around_Kartenliste.txt. Fragetexte unverändert übernommen.
+${rows.join('\n')}
+`,
+  );
+  console.log(`✓ ${total} Karten in ${decks.length} Standarddecks → ${outTs} und ${outSql}`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
