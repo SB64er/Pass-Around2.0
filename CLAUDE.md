@@ -1,165 +1,66 @@
-# CLAUDE.md – Leitfaden für Pass Around
+# CLAUDE.md – Leitfaden für Pass Around 2.0
 
-Dieses Dokument hilft zukünftigen Claude-Code-Sitzungen, das Projekt zu verstehen und bestehende
-Funktionen nicht versehentlich zu beschädigen. **Immer den aktuellen Stand aus dem GitHub-Repository als
-Grundlage verwenden.** Keine Neuentwicklung oder neues Projekt anlegen, wenn nur einzelne Funktionen
-geändert werden sollen.
+**Immer den aktuellen Stand aus diesem Repository als Grundlage verwenden.** Keine Neuentwicklung,
+kein neues Projekt und kein zusätzliches Repository, wenn nur Funktionen geändert werden sollen.
+Die ältere, bereits veröffentlichte Pass-Around-App ist ein anderes Projekt und wird hier nicht berührt.
 
 ## Grundidee
 
-Pass Around ist ein gesellschaftliches Kartenspiel für Erwachsene (18+) mit Ursprung in der Cannabis- und
-Kifferkultur. Fragekarten sorgen für lustige, absurde, kreative und tiefgründige Gespräche. Das Spiel
-funktioniert auch ohne Konsum. Die App ist eine PWA, **UI-Sprache Deutsch** (Schweizer Schreibweise,
-kein «ß»), die Spielmodus-Namen bleiben **englisch**: *One Card*, *Wild Cards*, *Best Answer*.
+Gesellschaftliches Fragen-/Kartenspiel für Erwachsene (18+) mit Ursprung in der Cannabis-Kultur,
+spielbar auch ohne Konsum. PWA, mobil zuerst (iPhone). UI-Sprache Deutsch (Schweizer Schreibweise,
+kein «ß»), optional Englisch. Modusnamen bleiben englisch: *One Card*, *Wild Cards*, *Best Answer*
+(online mit Zusatz «Online»).
 
-## Navigationsstruktur (verbindlich – nicht eigenständig ändern)
+## Verbindliche Entscheide des Projektinhabers
 
-```
-Startseite (Home)                                   /
-├── Spielen                                         /spielen
-│   ├── Lokal                                       /spielen/lokal
-│   │   ├── One Card → Spielansicht                 /spielen/lokal/one-card
-│   │   ├── Wild Cards → Spielansicht               /spielen/lokal/wild-cards
-│   │   └── Best Answer
-│   │       ├── Spieler hinzufügen / Spiel starten  /spielen/lokal/best-answer
-│   │       ├── Spielansicht                        /spielen/lokal/best-answer/spiel
-│   │       ├── Gewinner auswählen                  /spielen/lokal/best-answer/gewinner
-│   │       └── Rangliste (Neue Runde / Zurück zu Home)  /spielen/lokal/best-answer/rangliste
-│   └── Online                                      /spielen/online
-│       ├── Lobby erstellen
-│       │   ├── Spielername                         /spielen/online/erstellen
-│       │   ├── Spielmodus auswählen                /spielen/online/erstellen/modus
-│       │   ├── Lobby-Code                          /spielen/online/erstellen/code
-│       │   └── Wartelobby → Spiel starten          /spielen/online/lobby
-│       └── Lobby beitreten
-│           ├── Spielername                         /spielen/online/beitreten[?code=123456]
-│           ├── Lobby-Code eingeben                 /spielen/online/beitreten/code
-│           └── Wartelobby → Spielansicht           /spielen/online/lobby
-├── Kartenverwaltung                                /karten
-│   ├── Karte erstellen                             /karten/neu
-│   └── Karte bearbeiten / löschen                  /karten/:id
-└── Einstellungen                                   /einstellungen
-    ├── Kartenthemen, Erscheinungsbild, Soundeffekte, Haptisches Feedback
-    └── App-Informationen                           /einstellungen/{anleitung|ueber|verantwortung}
-```
+- Design = bestätigter Prototyp (schwarz/grün, Syne + Inter, Fächer-Logo). Keine Neugestaltung.
+- Konto = nur Spielername, an das Gerät gebunden (anonyme Supabase-Sitzung). Kein Passkey, keine E-Mail.
+- Best Answer: Plätze 1/2/3 → 3/2/1 Punkte; zwei Spieler gleichauf auf Platz 1 → je 2, auf Platz 2 → je 1,
+  auf Platz 3 → je 0. Gleichstand von drei oder mehr **auf Platz 1–3** → ganze Runde ohne Punkte
+  (`VOID_TIE_SCOPE = 'podium'`). TS (`src/game/scoring.ts`) und SQL (`_score_round`) müssen identisch
+  bleiben – gemeinsame Testfälle in `src/game/scoring.cases.ts`.
+- Keine Push-Benachrichtigungen, kein Text-/Videochat, Sprachchat wird nie aufgezeichnet.
+- Keine kostenpflichtigen Dienste, keine Veröffentlichung und keine destruktiven Änderungen ohne Zustimmung.
+- Originalfragen (`data/Pass_Around_Kartenliste.txt`) nie umformulieren, ersetzen oder umsortieren.
+  `src/data/standardDecks.ts` und die Seed-Migration werden mit `npm run cards:import` erzeugt.
 
-Routen sind zentral in `src/config/modes.ts` (`ROUTES`) definiert und in `src/App.tsx` registriert.
-`/spielen/online/lobby` zeigt je nach Serverzustand Wartelobby, Spielansicht, Antwort-, Abstimmungs- oder
-Ranglistenansicht (eine Route, gesteuert durch `state.lobby.status/phase`).
+## Aufbau
 
-## Spielregeln
+Siehe [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md). Kurz:
+- `src/core/` Templating (`html```, escapet alles), Navigation/Dialoge (`ui.ts`), Icons, Feedback.
+- `src/screens/` Bildschirme `S.<name>` und Aktionen `A.<name>` (Ereignis-Delegation über `data-a`/`data-v`).
+  Rückfrage bei System-Zurück über `GUARD`, Live-Neuzeichnen über `LIVE_SCREENS`/`LIVE`.
+- `src/state/app.ts` Konto, Einstellungen, Bibliothek, Sync. `src/online/` Supabase, Lobby, Sprachchat.
+- `src/game/` reine, getestete Logik. `src/config.ts` alle Konstanten und Limits.
+- `supabase/migrations/` Backend. **Schema-Änderungen immer als neue Migration**; eingespielte
+  Migrationen nie ändern.
 
-**One Card** – Alle beantworten dieselbe Frage. Lokal: Karte antippen → nächste Frage. Online: nur der Host
-deckt die nächste Karte auf (Karte antippen oder «Nächste Karte»), alle sehen sie gleichzeitig.
+## Regeln
 
-**Wild Cards** – Jeder beantwortet eine eigene Frage. Lokal: Karte antippen, Handy weitergeben. Online:
-Server teilt jedem Spieler eine eigene Karte zu; Spieler tippen «Bereit»; sind alle aktiven Spieler bereit,
-startet der Server die nächste Runde synchron (Host kann vorzeitig weiterschalten).
-
-**Best Answer** – Alle beantworten dieselbe Frage.
-- Lokal: 2–8 Spieler (Namen eindeutig), Gewinner gemeinsam wählen → +1 Punkt → Rangliste →
-  «Neue Runde» (Punkte bleiben) oder «Zurück zu Home» (Spiel endet). Pro Runde nur ein Punkt.
-- Online: Jeder tippt seine Antwort (1–120 Zeichen). Sobald alle aktiven Spieler geantwortet haben →
-  anonyme Abstimmung; keine Stimme für die eigene Antwort; eine Stimme pro Spieler. Automatische Auswertung:
-  alle Erstplatzierten (Gleichstand) erhalten je +1 Punkt. Gemeinsame Rangliste; Host startet die nächste
-  Runde. Host kann bei hängenden Spielern vorziehen (ab 2 Antworten / 1 Stimme).
-
-**Karten** – Zufällig, **keine Wiederholung bevor alle verfügbaren Karten gespielt sind**, keine direkte
-Wiederholung beim neuen Durchgang. Nur aktivierte Kartenthemen (gilt für alle Modi). Sind alle Themen aus,
-wird ein Hinweis statt eines Spiels gezeigt. Online bestimmt die Kartenauswahl des Hosts (inkl. seiner
-eigenen Karten) den Bestand der Lobby.
-
-## Designrichtlinien
-
-- Visuelle Referenz ist der Designentwurf (Startseite-html.zip / `Main.dc.html`): iOS-artig, minimalistisch,
-  **Dark Mode Standard**, Schwarz/Dunkelgrau, Akzent **#30D158**, Liquid-Glass (`.glass`), runde Elemente.
-- Alle Farben/Radien als CSS-Variablen in `src/styles/tokens.css` (Dark + Light). Keine Hex-Farben verstreut
-  im Code ergänzen – Tokens verwenden.
-- Komponenten-Styles in `src/styles/global.css`. Werte (Schriftgrössen, Abstände, Radien) stammen aus dem
-  Entwurf – nicht ohne Grund ändern.
-- Bedienung unten in der **Dock-Leiste** (`components/Dock.tsx`): links runder Zurück-/Schliessen-Button,
-  rechts Primäraktion. **Keine Tab-Bar, keine doppelten Zurück-Buttons.**
-- Seitenübergang: Fade + 28 px Versatz (`components/Screen.tsx`), Richtung über `lib/nav.ts`.
-- Bestätigungen über `confirmDialog()` (eigener Dialog, nie `window.confirm`), Meldungen über `toast()`.
-- Safe Areas (`env(safe-area-inset-*)`), `100dvh`/visualViewport für die Bildschirmtastatur, keine
-  horizontalen Scrollbalken, min. 320 px Breite, Desktop: zentrierte Spalte (max. 560 px).
-- Feedback (`lib/feedback.ts`: `fx()`) respektiert die Einstellungen Sound/Haptik.
-
-## Technische Architektur
-
-```
-src/game/      reine Logik, keine React-/DOM-Abhängigkeit (deck.ts, ranking.ts, players.ts, types.ts)
-src/store/     Zustände mit createStore (useSyncExternalStore) + Persistenz
-               cards.ts (Overlay über Originalkarten), settings.ts, localGame.ts, ui.ts
-src/online/    client.ts (Supabase, lazy geladen), api.ts (RPC-Aufrufe), store.ts (Sitzung,
-               Sync: Realtime + Heartbeat), OnlineSync.tsx, errors.ts (Fehlercodes → deutsche Texte)
-src/screens/   ein Bildschirm pro Route; src/components/ wiederverwendbare Bausteine
-src/config/    app.ts (Limits, Speicherschlüssel, Intervalle), modes.ts (Routen, Modusnamen), info.ts
-supabase/migrations/  Backend: Tabellen, RLS, RPC-Funktionen
-```
-
-### Speicherorte
-
-| Was | Wo |
-| --- | --- |
-| Original-Fragekarten (Quelle) | `data/Pass_Around_Kartenliste.txt` |
-| Original-Fragekarten (Code, generiert) | `src/data/originalCards.ts` via `npm run cards:import` |
-| Persönliche Kartenänderungen | `localStorage` `pa.cards.v1` (Overlay: custom/edited/deleted) |
-| Einstellungen | `localStorage` `pa.settings.v1` |
-| Laufendes lokales Spiel | `sessionStorage` `pa.localGame.v1`; Spielernamen `localStorage` `pa.localPlayers.v1` |
-| Online-Sitzung (Wiederverbindung) | `localStorage` `pa.onlineSession.v1` (lobbyId, playerId, token, code) |
-
-**Originalfragen nie ohne Zustimmung des Projektinhabers ändern, löschen oder ergänzen.** `originalCards.ts`
-nicht von Hand bearbeiten. Karten-IDs (`<kategorie>-NN`) sind stabil und werden in gespeicherten Änderungen
-referenziert – Reihenfolge in der TXT-Datei nicht umsortieren.
-
-### Multiplayer-Architektur
-
-- **Keine** direkten Tabellenzugriffe vom Client. Alle Zustandsänderungen über `SECURITY DEFINER`-RPCs
-  in `supabase/migrations/*.sql`, jeweils mit Token-Prüfung (`_auth`), Rollen- und Phasenprüfung.
-  Interne Funktionen (Präfix `_`) sind für `anon` gesperrt.
-- Token wird nur als SHA-256-Hash gespeichert. Punkte ändert nur `_tally`.
-- `get_state`/`heartbeat` liefern eine **persönliche** Sicht (`_state`): Antworten während der Abstimmung
-  ohne Autor, nur `mine`-Flag.
-- Echtzeit: Tabelle `lobby_signals` (nur lobby_id + version) ist die einzige für `anon` lesbare Tabelle und
-  in der Publikation `supabase_realtime`. Client abonniert `postgres_changes` und lädt danach `get_state`.
-  Fallback/Lebenszeichen: `heartbeat` alle 5 s (bei fehlendem Realtime schneller).
-- Aktiv = Lebenszeichen < 20 s. Host-Wechsel bei Verlassen sofort bzw. nach 30 s Inaktivität (`_maintain`).
-  Phasenübergänge (alle geantwortet/abgestimmt/bereit) prüft `_maintain` nach jeder Aktion.
-- Bereinigung: `cleanup_lobbies()` (bei `create_lobby` + pg_cron, falls verfügbar).
-- Schema-Änderungen **immer als neue Migration** (`supabase/migrations/<zeitstempel>_<name>.sql`),
-  bestehende Migrationen nicht nachträglich ändern, sobald sie in Produktion eingespielt sind.
-- Keine simulierten Spieler oder Fake-Multiplayer im Produktivcode. `e2e/support/rpc-bridge.mjs` ist
-  ausschliesslich Testinfrastruktur.
-
-## Entwicklungsregeln
-
-1. Bestehende Navigationsstruktur, Spielregeln und Design beibehalten; Erweiterungen im gleichen Stil.
-2. Keine funktionslosen Buttons/Platzhalter. Jede Aktion braucht Ladezustand und verständliche
-   Fehlermeldung (deutsch, siehe `online/errors.ts`).
-3. Neue Konstanten in `src/config/`, neue Farben als Tokens in `tokens.css`.
-4. Logik gehört nach `src/game/` (rein, testbar), Persistenz nach `src/store/`.
-5. Keine geheimen Schlüssel im Code. Nur `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (öffentlich).
-6. Keine unnötigen Abhängigkeiten. Vor neuen Paketen prüfen, ob es ohne geht.
-7. Limits (Namen 16, Antworten 120, Karten 160 Zeichen, Lobby 12 Spieler) im Client **und** in SQL
-   konsistent halten.
-8. Nach Änderungen: `npm run typecheck && npm test && npm run build`; bei Backend-Änderungen
-   `npm run test:db`; bei UI-Änderungen die Playwright-Tests.
-9. CHANGELOG.md pflegen und Version in `package.json` anheben (wird in den Einstellungen angezeigt).
-10. Nur Behauptungen über Tests machen, die tatsächlich gelaufen sind.
+1. Keine direkten Tabellenzugriffe vom Client – nur `SECURITY DEFINER`-RPCs mit `set search_path = ''`,
+   Prüfung von Sitzung, Rolle, Phase und Limits. Neue öffentliche RPCs in `…_grants.sql` freigeben.
+   Fehlversuche bei Codes über `_soft_err` (zählen fürs Rate-Limit).
+2. Limits in `src/config.ts` **und** SQL konsistent halten (Name 2–20, Lobby-Name 30, Deck-Name 40,
+   Karte 160, Antwort 200, Lobby 10 Spieler).
+3. Nie `innerHTML` mit ungeprüften Daten; immer `html```. `raw()` nur für statische eigene Inhalte.
+4. Keine funktionslosen Buttons. Jede Aktion: Ladezustand + verständliche deutsche Fehlermeldung
+   (`src/online/errors.ts`). Bestätigungen mit `confirmD()`/`dialog()`, nie `window.confirm`.
+5. Keine geheimen Schlüssel im Code/Repository. Frontend nur `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY`.
+6. Keine simulierten Spieler im Produktivcode. `e2e/support/rpc-bridge.mjs` ist reine Testinfrastruktur.
+7. Keine unnötigen Abhängigkeiten.
+8. Nach Änderungen: `npm run typecheck && npm test && npm run build`; Backend: `npm run test:db`;
+   UI: `npm run test:e2e -- --trace off` (mit `E2E_DATABASE_URL` auch Online-Tests).
+9. CHANGELOG pflegen, Version in `package.json` erhöhen (wird in der App angezeigt).
+10. Nur Testergebnisse behaupten, die tatsächlich gelaufen sind.
 
 ## Befehle
 
 ```bash
-npm install                 # Abhängigkeiten
-npm run dev                 # Entwicklungsserver (http://localhost:5173)
-npm run typecheck           # TypeScript
-npm test                    # Unit-Tests (Vitest)
-npm run build               # Produktions-Build (dist/)
-npm run preview             # Build ansehen
-npm run cards:import        # Kartenliste → src/data/originalCards.ts
-DATABASE_URL=postgres://… npm run test:db        # Backend-Tests (PostgreSQL ≥ 15, Superuser)
-npx playwright install chromium                  # einmalig
-npm run test:e2e                                 # Browser-Tests (lokal)
-E2E_DATABASE_URL=postgres://… npm run test:e2e   # + Multiplayer-Tests mit mehreren Browser-Sitzungen
+npm install
+npm run dev
+npm run typecheck && npm test && npm run build
+DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm run test:db
+npm run test:e2e -- --trace off
+E2E_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm run test:e2e -- --trace off
+npm run cards:import
 ```

@@ -10,7 +10,7 @@ do $$
 declare f text;
 begin
   foreach f in array array[
-    'name_available', 'register', 'get_me', 'update_profile', 'save_settings', 'ping', 'delete_account',
+    'name_available', 'register', 'get_me', 'update_profile', 'save_settings', 'ping', 'delete_account', 'note_app_version',
     'list_notifications', 'mark_notifications_read', 'delete_notification',
     'get_library', 'save_prefs', 'create_deck', 'rename_deck', 'delete_deck',
     'add_card', 'update_card', 'delete_card', 'duplicate_card', 'move_card', 'share_deck',

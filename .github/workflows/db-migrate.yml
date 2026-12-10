@@ -1,0 +1,34 @@
+# Datenbank-Migrationen auf das Supabase-Projekt anwenden – nur manuell und nur mit Freigabe.
+# Benötigte Secrets (nie im Code!): SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD; Variable SUPABASE_PROJECT_REF.
+# Vorher immer in CI testen (npm run test:db). Migrationen sind vorwärtsgerichtet – siehe docs/DEPLOYMENT.md.
+name: DB-Migration
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Nur anzeigen, was angewendet würde'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: supabase link --project-ref "${{ vars.SUPABASE_PROJECT_REF }}" -p "$SUPABASE_DB_PASSWORD"
+      - if: ${{ inputs.dry_run }}
+        run: supabase db push --dry-run -p "$SUPABASE_DB_PASSWORD"
+      - if: ${{ !inputs.dry_run }}
+        run: supabase db push -p "$SUPABASE_DB_PASSWORD"

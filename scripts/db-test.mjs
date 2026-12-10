@@ -162,6 +162,15 @@ await test('Profil ändern, Einstellungen speichern', async () => {
   assert.equal(s.settings.theme, 'light');
 });
 
+await test('Update-Hinweis: einmal pro Version, ungültige Versionen ignoriert', async () => {
+  await rpc(anna, 'note_app_version', { p_version: '2.0.1' });
+  await rpc(anna, 'note_app_version', { p_version: '2.0.1' });
+  await rpc(anna, 'note_app_version', { p_version: '<b>x</b>' });
+  const n = (await rpc(anna, 'list_notifications')).filter((x) => x.cat === 'upd');
+  assert.equal(n.length, 1);
+  assert.match(n[0].text, /2\.0\.1/);
+});
+
 // ---------------------------------------------------------------------------
 console.log('\nPunktevergabe (identisch mit src/game/scoring.ts)');
 // ---------------------------------------------------------------------------
