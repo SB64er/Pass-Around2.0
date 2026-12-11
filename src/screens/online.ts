@@ -325,9 +325,17 @@ A.showAns = (id) => {
   if (!st || !e) return;
   sheet(() => html`${top(e.name, { backAct: 'closeSheet' })}<div class="body">${st.card ? html`<div class="mini"><span class="qq">${st.card.text}</span></div>` : ''}<div class="ans"><p style="font:700 21px/1.25 var(--br)">«${e.answer ?? '–'}»</p><div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><span class="pill v">Platz ${e.place}</span><span class="pill">${e.votes} ${e.votes === 1 ? 'Stimme' : 'Stimmen'}</span><span class="pill ac">+${e.points} Punkte</span></div></div></div>`);
 };
-A.mic = () => {
+A.mic = async () => {
   const v = voice.voiceState();
-  if (v.status === 'denied') return toast('Kein Mikrofonzugriff – bitte in den Geräteeinstellungen erlauben. Du kannst trotzdem zuhören.', true);
+  if (v.status === 'denied' || (!v.mic && !voice.hasMic())) {
+    // erneut fragen – auf dem iPhone klappt das nur direkt nach dem Tippen
+    if (await voice.requestMic()) {
+      fx();
+      toast('Mikrofon an');
+      return refresh();
+    }
+    return toast('Kein Mikrofonzugriff. iPhone: Einstellungen › Safari › Mikrofon › «Erlauben». Du kannst trotzdem zuhören.', true);
+  }
   voice.setMic(!v.mic);
   fx();
   toast(voice.voiceState().mic ? 'Mikrofon an' : 'Mikrofon stumm');

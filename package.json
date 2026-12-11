@@ -1,7 +1,7 @@
 {
   "name": "pass-around",
   "private": true,
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "Pass Around 2.0 – Fragen- und Kartenspiel als PWA: lokal offline spielbar, online mit privaten Lobbys, Sprachchat, eigenen Decks und Freunden.",
   "type": "module",
   "engines": {
