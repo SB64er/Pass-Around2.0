@@ -1,195 +1,125 @@
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 
 /**
- * Multiplayer mit mehreren unabhängigen Browser-Sitzungen (je eigener Speicher,
- * wie verschiedene Smartphones). Läuft nur mit E2E_DATABASE_URL (siehe playwright.config.ts).
+ * Multiplayer im Browser mit mehreren getrennten Sitzungen (je ein Browser-Kontext = ein Gerät).
+ * Läuft nur mit E2E_DATABASE_URL (lokales PostgreSQL + Test-Bridge, siehe playwright.config.ts).
+ * Realtime und Sprachchat werden dabei nicht geprüft (Heartbeat-Synchronisierung).
  */
-test.skip(!process.env.E2E_DATABASE_URL, 'E2E_DATABASE_URL nicht gesetzt – Multiplayer-Tests übersprungen');
-test.setTimeout(120_000);
+test.skip(!process.env.E2E_DATABASE_URL, 'Nur mit E2E_DATABASE_URL (Test-Datenbank)');
+test.describe.configure({ mode: 'serial' });
 
-const contexts: BrowserContext[] = [];
-async function player(browser: Browser): Promise<Page> {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  contexts.push(ctx);
-  return ctx.newPage();
+const scr = (p: Page) => p.locator('.scr:not(.old)');
+const uniq = () => Math.random().toString(36).slice(2, 6);
+
+async function device(browser: Browser, name: string): Promise<Page> {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['microphone'] });
+  const p = await ctx.newPage();
+  await p.goto('/');
+  await p.fill('#lgName', name);
+  await p.click('[data-a=login]');
+  await expect(scr(p).getByText('Spielen', { exact: true })).toBeVisible();
+  return p;
 }
-test.afterEach(async () => {
-  while (contexts.length) await contexts.pop()!.close();
-});
 
-async function createLobby(page: Page, name: string, mode: 'One Card' | 'Wild Cards' | 'Best Answer'): Promise<string> {
-  await page.goto('/spielen/online');
-  await page.getByRole('button', { name: /Lobby erstellen/ }).click();
-  await page.getByPlaceholder('Wie heisst du?').fill(name);
-  await page.getByRole('button', { name: 'Weiter' }).click();
-  await page.getByRole('button', { name: new RegExp(mode) }).click();
-  await page.getByRole('button', { name: 'Lobby erstellen' }).click();
-  await expect(page.getByRole('heading', { name: 'Lobby-Code' })).toBeVisible();
-  const label = await page.getByRole('img', { name: /Lobby-Code/ }).getAttribute('aria-label');
-  const code = label!.replace(/\D/g, '');
-  expect(code).toMatch(/^\d{6}$/);
-  await page.getByRole('button', { name: 'Zur Wartelobby' }).click();
-  await expect(page.getByRole('heading', { name: 'Wartelobby' })).toBeVisible();
+async function createLobby(host: Page, mode: 'one' | 'wild' | 'best'): Promise<string> {
+  await scr(host).locator('[data-a=nav][data-v=online]').click();
+  await scr(host).locator('[data-a=olNew]').click();
+  await scr(host).locator(`[data-a=olMode][data-v=${mode}]`).click();
+  await scr(host).locator('[data-a=olCreateGo]').click();
+  const code = (await scr(host).locator('.lobbyhead .code').innerText()).trim();
+  expect(code).toMatch(/^[A-Z0-9]{6}$/);
   return code;
 }
 
-async function typeCode(page: Page, code: string) {
-  for (let i = 0; i < 6; i++) await page.getByRole('button', { name: 'Ziffer löschen' }).click();
-  for (const d of code) await page.locator('.keypad').getByRole('button', { name: d, exact: true }).click();
+async function join(p: Page, code: string) {
+  await scr(p).locator('[data-a=nav][data-v=online]').click();
+  await scr(p).locator('[data-a=olJoin]').click();
+  await scr(p).locator('#jCode').fill(code);
+  await scr(p).locator('[data-a=joinGo]').click();
+  await expect(scr(p).getByText('Warte auf den Spielstart')).toBeVisible();
 }
 
-async function joinLobby(page: Page, code: string, name: string) {
-  await page.goto('/spielen/online');
-  await page.getByRole('button', { name: /Lobby beitreten/ }).click();
-  await page.getByPlaceholder('Wie heisst du?').fill(name);
-  await page.getByRole('button', { name: 'Weiter' }).click();
-  await typeCode(page, code);
-  await page.getByRole('button', { name: 'Beitreten' }).click();
-  await expect(page.getByRole('heading', { name: 'Wartelobby' })).toBeVisible();
+async function answer(p: Page, text: string, last = false) {
+  await scr(p).locator('#pc .face').first().click();
+  await scr(p).locator('#oAns').fill(text);
+  await scr(p).locator('[data-a=oSubmit]').click();
+  // nach der letzten Antwort wechselt die Lobby sofort in die nächste Phase
+  if (!last) await expect(scr(p).getByText('Deine Antwort ist abgegeben')).toBeVisible();
+  else await expect(scr(p).locator('#oAns')).toHaveCount(0);
 }
 
-const cardText = (page: Page) => page.locator('.card-q').innerText();
+test('Best Answer online: 3 Geräte, verdeckte Antworten, anonyme Abstimmung, Rangliste', async ({ browser }) => {
+  const s = uniq();
+  const host = await device(browser, 'Host' + s);
+  const b = await device(browser, 'Ben' + s);
+  const c = await device(browser, 'Cleo' + s);
+  const code = await createLobby(host, 'best');
+  await expect(scr(host).locator('[data-a=startG]')).toBeDisabled();
+  await join(b, code);
+  await join(c, code);
+  await expect(scr(host).locator('[data-a=startG]')).toBeEnabled({ timeout: 15_000 });
+  await scr(host).locator('[data-a=startG]').click();
 
-test('Lobby: Code, ungültige Codes, doppelte Namen, Echtzeit-Beitritt, One Card synchron', async ({ browser }) => {
-  const host = await player(browser);
-  const guest = await player(browser);
-  const code = await createLobby(host, 'Alex', 'One Card');
-  await expect(host.getByText('Warte auf Spieler')).toBeVisible();
-  await expect(host.getByRole('button', { name: 'Spiel starten' })).toBeDisabled();
+  // alle sehen dieselbe Frage
+  for (const p of [host, b, c]) await expect(scr(p).locator('#pc')).toBeVisible({ timeout: 15_000 });
+  const q = await scr(host).locator('#pc .q').innerText();
+  await expect(scr(b).locator('#pc .q')).toHaveText(q);
 
-  // Ungültiger Code
-  await guest.goto('/spielen/online/beitreten');
-  await guest.getByPlaceholder('Wie heisst du?').fill('alex');
-  await guest.getByRole('button', { name: 'Weiter' }).click();
-  const wrong = code === '999999' ? '999998' : '999999';
-  await typeCode(guest, wrong);
-  await guest.getByRole('button', { name: 'Beitreten' }).click();
-  await expect(guest.getByText('Diese Lobby gibt es nicht oder nicht mehr. Prüfe den Code.')).toBeVisible();
+  await answer(host, 'Antwort vom Host');
+  await answer(b, 'Antwort von Ben');
+  // Antworten bleiben verborgen, solange nicht alle geantwortet haben
+  await expect(scr(host).getByText('Antwort von Ben')).toHaveCount(0);
+  await answer(c, 'Antwort von Cleo', true);
 
-  // Doppelter Name
-  await typeCode(guest, code);
-  await guest.getByRole('button', { name: 'Beitreten' }).click();
-  await expect(guest.getByText('Dieser Name ist in der Lobby schon vergeben.', { exact: false })).toBeVisible();
-  await guest.getByRole('button', { name: 'Zurück' }).click();
-  await guest.getByPlaceholder('Wie heisst du?').fill('Lena');
-  await guest.getByRole('button', { name: 'Weiter' }).click();
-  await typeCode(guest, code);
-  await guest.getByRole('button', { name: 'Beitreten' }).click();
-  await expect(guest.getByRole('heading', { name: 'Wartelobby' })).toBeVisible();
-  await expect(guest.getByText('Warte, bis Alex das Spiel startet')).toBeVisible();
-  await expect(guest.getByRole('button', { name: 'Spiel starten' })).toHaveCount(0);
+  // Abstimmung: eigene Antwort nicht wählbar
+  for (const p of [host, b, c]) await expect(scr(p).locator('.ans.vote')).toHaveCount(3, { timeout: 15_000 });
+  await expect(scr(host).locator('.ans.vote.mine')).toBeDisabled();
+  await scr(host).locator('.ans.vote', { hasText: 'Antwort von Ben' }).click();
+  await scr(host).locator('[data-a=oVote]').click();
+  await scr(b).locator('.ans.vote', { hasText: 'Antwort von Cleo' }).click();
+  await scr(b).locator('[data-a=oVote]').click();
+  await scr(c).locator('.ans.vote', { hasText: 'Antwort von Ben' }).click();
+  await scr(c).locator('[data-a=oVote]').click();
 
-  // Host sieht den Beitritt ohne Neuladen
-  await expect(host.locator('.row-name', { hasText: 'Lena' })).toBeVisible();
-  await expect(host.getByText('2 Spieler bereit')).toBeVisible();
+  // Rundenrangliste: Ben 2 Stimmen → Platz 1 (3 Punkte), Cleo 1 Stimme → Platz 2 (2 Punkte)
+  for (const p of [host, b, c]) await expect(scr(p).getByText('Rundenrangliste')).toBeVisible({ timeout: 15_000 });
+  await expect(scr(c).locator('.rk').first()).toContainText('Ben' + s);
+  // Antwort eines Spielers per Tippen ansehen
+  await scr(c).locator('button.rk', { hasText: 'Cleo' + s }).click();
+  await expect(c.locator('#ov')).toContainText('Antwort von Cleo');
+  await c.locator('#ov [data-a=closeSheet]').first().click();
 
-  await host.getByRole('button', { name: 'Spiel starten' }).click();
-  await expect(host.locator('.play-card')).toBeVisible();
-  await expect(guest.locator('.play-card')).toBeVisible();
-  await expect.poll(() => cardText(guest)).toBe(await cardText(host));
-  await expect(guest.getByText('Alex deckt die nächste Karte auf')).toBeVisible();
-
-  const first = await cardText(host);
-  await host.getByRole('button', { name: 'Nächste Karte' }).click();
-  await expect.poll(() => cardText(host)).not.toBe(first);
-  const second = await cardText(host);
-  await expect.poll(() => cardText(guest)).toBe(second);
-  await expect(guest.getByText(/Runde 2/)).toBeVisible();
-
-  // Gast verlässt → Host sieht es
-  await guest.getByRole('button', { name: 'Spiel verlassen' }).click();
-  await guest.getByRole('alertdialog').getByRole('button', { name: 'Verlassen' }).click();
-  await expect(guest).toHaveURL(/\/$/);
-  await expect(host.getByText('Lena hat die Lobby verlassen')).toBeVisible();
+  // Host beendet das Spiel → Endrangliste für alle
+  await scr(host).locator('[data-a=endAll]').click();
+  await host.locator('#ov .dlg button').last().click();
+  for (const p of [host, b, c]) await expect(scr(p).getByText('Spielrangliste')).toBeVisible({ timeout: 15_000 });
+  await expect(scr(b).locator('h1.win')).toContainText('Ben' + s);
 });
 
-test('Wild Cards: individuelle Karten und synchroner Rundenstart', async ({ browser }) => {
-  const [a, b, c] = [await player(browser), await player(browser), await player(browser)];
-  const code = await createLobby(a, 'Anna', 'Wild Cards');
-  await joinLobby(b, code, 'Ben');
-  await joinLobby(c, code, 'Cleo');
-  await expect(a.getByText('3 Spieler bereit')).toBeVisible();
-  await a.getByRole('button', { name: 'Spiel starten' }).click();
-  for (const p of [a, b, c]) await expect(p.getByText('Deine persönliche Frage')).toBeVisible();
-  const texts = await Promise.all([a, b, c].map(cardText));
-  expect(new Set(texts).size).toBe(3);
-
-  await a.getByRole('button', { name: 'Bereit für die nächste Runde' }).click();
-  await b.getByRole('button', { name: 'Bereit für die nächste Runde' }).click();
-  await expect(c.getByText(/2\/3 bereit/)).toBeVisible();
-  await expect(a.getByText('Runde 1', { exact: false })).toBeVisible();
-  await c.getByRole('button', { name: 'Bereit für die nächste Runde' }).click();
-  for (const p of [a, b, c]) await expect(p.locator('.card-foot')).toContainText('Runde 2');
-  const next = await Promise.all([a, b, c].map(cardText));
-  expect(new Set(next).size).toBe(3);
+test('One Card online: nur der Host deckt auf, alle sehen dieselbe Karte', async ({ browser }) => {
+  const s = uniq();
+  const host = await device(browser, 'Hanna' + s);
+  const b = await device(browser, 'Bert' + s);
+  const code = await createLobby(host, 'one');
+  await join(b, code);
+  await expect(scr(host).locator('[data-a=startG]')).toBeEnabled({ timeout: 15_000 });
+  await scr(host).locator('[data-a=startG]').click();
+  await expect(scr(b).locator('#pc')).toBeVisible({ timeout: 15_000 });
+  await answer(host, 'Ja');
+  await answer(b, 'Nein', true);
+  for (const p of [host, b]) await expect(scr(p).getByText('Antworten', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(scr(b).locator('[data-a=nextRound]')).toHaveCount(0);
+  const before = await scr(b).locator('.mini .qq').innerText();
+  await scr(host).locator('[data-a=nextRound]').click();
+  await expect(scr(b).locator('#pc .q')).not.toHaveText(before, { timeout: 15_000 });
+  await expect(scr(b).locator('#pc .q')).toHaveText(await scr(host).locator('#pc .q').innerText());
 });
 
-test('Best Answer: Antworten, anonyme Abstimmung, Punkte, Rangliste, nächste Runde', async ({ browser }) => {
-  const [h, g1, g2] = [await player(browser), await player(browser), await player(browser)];
-  const code = await createLobby(h, 'Host', 'Best Answer');
-  await joinLobby(g1, code, 'Gina');
-  await joinLobby(g2, code, 'Gabe');
-  await expect(h.getByText('3 Spieler bereit')).toBeVisible();
-  await h.getByRole('button', { name: 'Spiel starten' }).click();
-
-  const answers: [Page, string][] = [
-    [h, 'Antwort vom Host'],
-    [g1, 'Antwort von Gina'],
-    [g2, 'Antwort von Gabe'],
-  ];
-  for (const [p, t] of answers) {
-    await expect(p.getByPlaceholder(/Schreib etwas/)).toBeVisible();
-    await p.getByPlaceholder(/Schreib etwas/).fill(t);
-    await p.getByRole('button', { name: 'Antwort senden' }).click();
-  }
-  for (const [p] of answers) await expect(p.getByRole('heading', { name: 'Beste Antwort wählen' })).toBeVisible();
-
-  // Anonym: keine Namen bei den Antworten; eigene Antwort nicht wählbar
-  await expect(h.getByRole('radio', { name: /Antwort vom Host/ })).toBeDisabled();
-  await expect(h.locator('.vote').filter({ hasText: 'Gina' }).filter({ hasNotText: 'Antwort von Gina' })).toHaveCount(0);
-
-  await h.getByRole('radio', { name: /Antwort von Gina/ }).click();
-  await h.getByRole('button', { name: 'Stimme abgeben' }).click();
-  await g1.getByRole('radio', { name: /Antwort vom Host/ }).click();
-  await g1.getByRole('button', { name: 'Stimme abgeben' }).click();
-  await g2.getByRole('radio', { name: /Antwort von Gina/ }).click();
-  await g2.getByRole('button', { name: 'Stimme abgeben' }).click();
-
-  for (const [p] of answers) {
-    await expect(p.getByRole('heading', { name: 'Gemeinsame Rangliste' })).toBeVisible();
-    await expect(p.locator('.win-banner')).toContainText('Antwort von Gina');
-    await expect(p.locator('.win-banner')).toContainText('2 Stimmen');
-    const first = p.getByRole('list', { name: 'Rangliste' }).getByRole('listitem').first();
-    await expect(first).toContainText('Gina');
-    await expect(first).toContainText('1 Pkt.');
-  }
-  await expect(g1.getByRole('button', { name: 'Nächste Runde' })).toHaveCount(0);
-  await h.getByRole('button', { name: 'Nächste Runde' }).click();
-  for (const [p] of answers) await expect(p.getByPlaceholder(/Schreib etwas/)).toBeVisible();
-  await expect(h.getByText('Runde 2')).toBeVisible();
-});
-
-test('Hostwechsel, Wiederverbindung nach Reload und Einladungslink', async ({ browser }) => {
-  const [h, g] = [await player(browser), await player(browser)];
-  const code = await createLobby(h, 'Erster', 'One Card');
-
-  // Einladungslink
-  await g.goto(`/spielen/online/beitreten?code=${code}`);
-  await g.getByPlaceholder('Wie heisst du?').fill('Zweiter');
-  await g.getByRole('button', { name: 'Weiter' }).click();
-  await expect(g.getByRole('textbox', { name: new RegExp(code) })).toBeVisible();
-  await g.getByRole('button', { name: 'Beitreten' }).click();
-  await expect(g.getByRole('heading', { name: 'Wartelobby' })).toBeVisible();
-
-  // Wiederverbindung: Reload behält die Lobby (Token im Speicher)
-  await g.reload();
-  await expect(g.getByRole('heading', { name: 'Wartelobby' })).toBeVisible();
-  await expect(g.getByTestId('lobby-code')).toHaveText(`${code.slice(0, 3)} ${code.slice(3)}`);
-
-  // Host verlässt → Gast wird Host
-  await h.getByRole('button', { name: 'Lobby verlassen' }).click();
-  await h.getByRole('alertdialog').getByRole('button', { name: 'Verlassen' }).click();
-  await expect(g.getByText('Du bist jetzt Host')).toBeVisible();
-  await expect(g.getByRole('button', { name: 'Spiel starten' })).toBeVisible();
-  await expect(g.locator('.row').filter({ hasText: 'Zweiter' }).getByText('Host')).toBeVisible();
+test('Falscher Raumcode wird verständlich abgelehnt', async ({ browser }) => {
+  const p = await device(browser, 'Gast' + uniq());
+  await scr(p).locator('[data-a=nav][data-v=online]').click();
+  await scr(p).locator('[data-a=olJoin]').click();
+  await scr(p).locator('#jCode').fill('ZZZZZZ');
+  await scr(p).locator('[data-a=joinGo]').click();
+  await expect(scr(p).locator('#jErr')).not.toBeEmpty();
 });

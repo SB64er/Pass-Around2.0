@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="de" data-theme="dark">
+<html lang="de" data-pa="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>Pass Around</title>
-    <meta name="description" content="Pass Around – das Kartenspiel für entspannte Abende mit Freunden. Lokal oder online, ohne Benutzerkonto." />
+    <meta name="description" content="Pass Around – das Fragen- und Kartenspiel für gute Runden. Lokal mit einem Handy oder online mit Freunden. 18+." />
     <meta name="theme-color" content="#000000" />
     <meta name="color-scheme" content="dark light" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -13,17 +13,24 @@
     <meta name="apple-mobile-web-app-title" content="Pass Around" />
     <meta name="format-detection" content="telephone=no" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <script>
-      // Theme vor dem ersten Rendern setzen (verhindert Aufblitzen).
+      // Darstellung vor dem ersten Rendern setzen (kein Aufblitzen).
       try {
-        var s = JSON.parse(localStorage.getItem('pa.settings.v1') || '{}');
-        if (s.appearance === 'light') document.documentElement.dataset.theme = 'light';
+        if (localStorage.getItem('pa2.theme') === 'light') {
+          document.documentElement.setAttribute('data-pa', 'light');
+          document.querySelector('meta[name=theme-color]').content = '#f2f2f7';
+        }
       } catch (e) {}
     </script>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <div id="app"></div>
+    <div id="ov"></div>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <div class="boot" aria-hidden="true"><img src="/favicon.svg" width="96" height="96" alt="" /></div>
+    <noscript>Pass Around benötigt JavaScript.</noscript>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

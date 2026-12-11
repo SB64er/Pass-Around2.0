@@ -1,20 +1,16 @@
 # Changelog
 
-Alle relevanten Änderungen an Pass Around. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
-Versionierung nach [SemVer](https://semver.org/lang/de/).
+## 2.0.0 – 2026-12-10
 
-## [1.0.0] – 2026-12-01
+Neuaufbau als produktive Web-App auf Basis des bestätigten Prototyps.
 
-### Neu
-- Erste vollständige Version der Pass Around Web-App (React, TypeScript, Vite) nach dem Designentwurf.
-- Navigation gemäss vorgegebener Struktur mit Browser-Zurück, Deep-Links und einheitlichen Übergängen.
-- Original-Kartenbestand: 85 Karten in 12 Kategorien, automatisierter Import mit Prüfung.
-- Lokale Spielmodi One Card, Wild Cards und Best Answer (Spieler, Gewinner, Punkte, Rangliste).
-- Kartenverwaltung: Suchen, Filtern, Erstellen, Bearbeiten, Löschen, Wiederherstellen des Originalbestands.
-- Einstellungen: Kartenthemen, Dunkel/Hell, Soundeffekte, haptisches Feedback, Spielanleitung,
-  Über Pass Around, Alters- und Verantwortungshinweise, Versionsnummer.
-- Online-Multiplayer mit Supabase: Lobby erstellen/beitreten (6-stelliger Code, Einladungslink),
-  Wartelobby in Echtzeit, alle drei Modi online, serverseitige Validierung und Punktevergabe,
-  Wiederverbindung, Hostwechsel, automatische Bereinigung.
-- PWA: Manifest, Icons, Service Worker, Offline-Betrieb der lokalen Modi, Karten und Einstellungen.
-- Tests: Unit-Tests, Backend-Integrationstests, Playwright-Tests (lokal + Multiplayer), GitHub-Action.
+- Design 1:1 aus dem Prototyp (schwarz/grün, Syne/Inter, Fächer-Logo, Hell/Dunkel/System), neue App-Icons.
+- Konto mit Spielernamen, an das Gerät gebunden; mehrere Konten pro Gerät; Profil mit Statistik und bester Antwort.
+- Lokal: One Card, Wild Cards (ab 2, feste Reihenfolge), Best Answer (ab 3, Runden- und Endrangliste) – offline spielbar.
+- Online: private Lobbys bis 10 Spieler für alle drei Modi, serverseitige Spiellogik, verdeckte Antworten,
+  anonyme Abstimmung, Host-Funktionen, Beitrittsanfragen, 60 s Kulanz bei Verbindungsabbruch, Sprachchat.
+- Wertung Best Answer: 3/2/1, Gleichstände nach Regelwerk, Dreier-Gleichstand auf Platz 1–3 → Runde ohne Punkte.
+- Decks: Standarddecks, eigene Decks, Deck-Codes (live/fest), Zusatzdecks, SDecks mit Einmalcodes, «Meine Decks».
+- Freunde, Einladungen, In-App-Benachrichtigungen.
+- Sicherheit: RLS, RPC-only, Rate-Limits, XSS-Schutz. Tests: Unit, Datenbank, Browser (lokal + Online).
+- CI, gesperrter Deploy-Workflow mit Rollback, Migrations-Workflow, Dokumentation.

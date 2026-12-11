@@ -1,0 +1,57 @@
+# Veröffentlichung auf GitHub Pages – GESPERRT bis zur Freigabe:
+#  1. Repository-Variable DEPLOY_ENABLED=true setzen (Settings → Secrets and variables → Actions → Variables)
+#  2. Variablen VITE_SUPABASE_URL und VITE_SUPABASE_ANON_KEY setzen (öffentliche Werte)
+#  3. Settings → Pages → Source: «GitHub Actions»; optional Environment «github-pages» mit Freigabe-Pflicht
+# Start nur manuell. Rollback: Workflow erneut starten und bei «ref» einen früheren Tag/Commit angeben.
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Tag, Branch oder Commit (leer = main). Für Rollback eine frühere Version angeben.'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || 'main' }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck && npm test
+      - name: Build
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          # ohne eigene Domain liegt die App unter /<Repository-Name>/
+          BASE_PATH: ${{ vars.BASE_PATH || format('/{0}/', github.event.repository.name) }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

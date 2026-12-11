@@ -5,7 +5,8 @@ import { defineConfig, devices } from '@playwright/test';
  *  - Lokale Tests laufen immer.
  *  - Multiplayer-Tests (e2e/online.spec.ts) laufen nur mit E2E_DATABASE_URL
  *    (Superuser-Verbindung zu einem Test-PostgreSQL). Dann startet zusätzlich die
- *    Test-Bridge e2e/support/rpc-bridge.mjs als Ersatz für die Supabase-REST-API.
+ *    Test-Bridge e2e/support/rpc-bridge.mjs (nur Testinfrastruktur!) als Ersatz für
+ *    Supabase-RPC und anonyme Anmeldung. Realtime/Sprachchat werden dabei nicht geprüft.
  */
 const dbUrl = process.env.E2E_DATABASE_URL;
 const port = 4173;
@@ -21,7 +22,11 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${port}`,
     trace: 'off',
-    launchOptions: chromiumPath ? { executablePath: chromiumPath } : {},
+    launchOptions: {
+      ...(chromiumPath ? { executablePath: chromiumPath } : {}),
+      // Sprachchat: künstliches Mikrofon statt Geräteabfrage
+      args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+    },
   },
   projects: [
     { name: 'iphone', use: { ...devices['iPhone 13'], browserName: 'chromium' } },

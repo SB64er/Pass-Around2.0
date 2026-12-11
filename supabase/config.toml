@@ -1,11 +1,19 @@
-# Minimale Konfiguration für die Supabase CLI (`supabase link`, `supabase db push`, `supabase start`).
+# Konfiguration für die Supabase CLI (`supabase link`, `supabase db push`, `supabase start`).
 project_id = "pass-around"
 
 [api]
 schemas = ["public"]
 
 [db]
-major_version = 15
+major_version = 17
 
 [realtime]
 enabled = true
+
+[auth]
+# Konto = Spielername, an das Gerät gebunden (anonyme Sitzung, keine E-Mail)
+enable_anonymous_sign_ins = true
+enable_signup = true
+
+[functions.turn-credentials]
+verify_jwt = true
