@@ -1,8 +1,13 @@
 # Einrichtung und Veröffentlichung
 
+**Stand 2.2.0:** GitHub Pages + kostenloses Supabase-Projekt. Die öffentlichen Werte (URL, publishable Key)
+stehen in `.env.production`; Repository-Variablen `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` überschreiben
+sie, falls gesetzt. Datenbank-Setup in einem Schritt: alle Dateien aus `supabase/migrations/` der Reihe nach
+im Supabase SQL Editor ausführen.
+
 ## Aktuell: nur GitHub (ohne Server)
 
-Entscheid 2026-12-11: Die App wird nur über GitHub veröffentlicht. Dann gibt es lokale Spiele,
+Entscheid 2026-12-11 (später geändert, siehe unten): zuerst nur GitHub. Dann gibt es lokale Spiele,
 Standarddecks und eigene Decks auf dem Gerät; Online-Spiele, Freunde, Sprachchat, Deck-Codes und
 SDecks brauchen Supabase und sind ausgeblendet.
 
