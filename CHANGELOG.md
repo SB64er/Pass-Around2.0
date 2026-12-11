@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.2 – 2026-12-11
+
+- Startseite füllt den ganzen Bildschirm: Als Web-App auf dem iPhone-Home-Bildschirm meldet iOS teils eine um die
+  Statusleiste zu kleine Höhe (schwarzer Streifen unten). Wird jetzt erkannt und ausgeglichen (`src/core/viewport.ts`).
+  Die «Spielen»-Kachel wächst dynamisch mit, unten bleibt nur der Safe-Area-Abstand + 10 px.
+
 ## 2.2.1 – 2026-12-11
 
 - Sprachchat: Zugriffsregel für den privaten Kanal korrigiert (Migration `20261211000100_voice_policy.sql`) –
