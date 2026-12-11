@@ -9,6 +9,7 @@ import '@fontsource-variable/inter';
 import './styles/app.css';
 
 import { html } from './core/html';
+import { fitViewport } from './core/viewport';
 import { I } from './core/icons';
 import { LIVE_SCREENS, cur, refresh, render, reset, setNetBanner, toast } from './core/ui';
 import * as state from './state/app';
@@ -20,6 +21,8 @@ import { restoreLocalGame, localGameRoute } from './screens/local';
 import './screens/cards';
 import { setUpdateChecker } from './screens/account';
 import './screens/online';
+
+fitViewport();
 
 // Bildschirme, die bei Daten-Änderungen (Server, andere Tabs) neu gezeichnet werden
 for (const n of ['home', 'settings', 'localDecks', 'profile', 'friends', 'notifs', 'cards', 'deckList', 'deck', 'ownDecks', 'extra', 'sdecks', 'mine']) {
