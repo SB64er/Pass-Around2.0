@@ -28,7 +28,11 @@ async function addPlayers(p: Page, names: string[]) {
 
 test('Anmelden zeigt die Startseite', async ({ page }) => {
   await login(page);
-  if (!withServer) await expect(scr(page).getByText('Server nicht eingerichtet')).toBeVisible();
+  // ohne Server (GitHub-Pages-Version): kein Online-Bereich, keine Benachrichtigungen
+  if (!withServer) {
+    await expect(scr(page).locator('[data-a=nav][data-v=online]')).toHaveCount(0);
+    await expect(scr(page).locator('[data-a=nav][data-v=notifs]')).toHaveCount(0);
+  }
   else await expect(scr(page).getByText('Private Lobby')).toBeVisible();
 });
 
@@ -126,4 +130,28 @@ test('Offline: App startet aus dem Cache', async ({ page, context }) => {
   await expect(scr(page).locator('.net')).toContainText('Offline');
   await openMode(page, 'one');
   await expect(scr(page).locator('#pc .q')).toBeVisible();
+});
+
+test('Eigenes Deck: erstellen, Karte hinzufügen, wird im Spiel verwendet', async ({ page }) => {
+  await login(page);
+  // nur das eigene Deck aktiv lassen
+  await scr(page).locator('[data-a=nav][data-v=settings]').click();
+  await scr(page).locator('[data-a=nav][data-v=localDecks]').click();
+  await scr(page).locator('[data-a=allDecks][data-v="0"]').click();
+  await page.goBack();
+  await page.goBack();
+  await scr(page).locator('[data-a=nav][data-v=cards]').click();
+  await scr(page).locator('[data-a=cardSec][data-v=own]').click();
+  await scr(page).locator('[data-a=newDeck]').first().click();
+  await page.locator('#dkName').fill('Testdeck');
+  await page.locator('#ov [data-a=createDeck]').click();
+  await scr(page).locator('[data-a=newCard]').click();
+  await page.locator('#cText').fill('Meine eigene Testfrage?');
+  await page.locator('#ov [data-a=saveCard]').click();
+  await expect(scr(page).locator('.cardrow')).toContainText('Meine eigene Testfrage?');
+  // bleibt nach Neuladen erhalten
+  await page.reload();
+  await expect(scr(page).getByText('Spielen', { exact: true })).toBeVisible();
+  await openMode(page, 'one');
+  await expect(scr(page).locator('#pc .q')).toHaveText('Meine eigene Testfrage?');
 });

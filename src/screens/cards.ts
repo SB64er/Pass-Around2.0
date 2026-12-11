@@ -27,6 +27,8 @@ S.cards = () => {
     ['extra', 'Zusatzdecks', `${c(['extra']).length} installiert · per Deck-Code`, 'ex', I('link')],
     ['sdeck', 'SDecks', `${c(['sdeck']).length} installiert · geheim`, 'sd', I('lock')],
   ];
+  // ohne Server: Zusatzdecks/SDecks (Codes) nicht verfügbar
+  if (isLocalOnly()) sec.splice(2, 2);
   return html`${top(t('Karten'))}<div class="body">
  <button class="tile" style="min-height:120px;margin-bottom:22px;background:var(--g);color:var(--gI)" data-a="cardSec" data-v="mine"><span class="ic" style="color:var(--gI)">${I('search')}</span><span><b>${t('Meine Decks')}</b><small style="color:rgba(4,20,11,.66)">${d.length} Decks · ${d.filter((x) => x.on).length} aktiv · suchen & filtern</small></span></button>
  <div class="grp">${sec.map(([k, n, dsc, cls, ic]) => html`<button class="row tap" data-a="cardSec" data-v="${k}"><span class="dkic ${cls}">${ic}</span><span class="tx"><span class="t1">${t(n)}</span><span class="t2" style="display:block">${dsc}</span></span>${I('chev', 'chev')}</button>`)}</div></div>`;
@@ -93,7 +95,7 @@ S.ownDecks = () => {
   return html`${top(t('Eigene Karten'), { right: html`<button class="ib" data-a="newDeck" aria-label="Neues Deck">${I('plus')}</button>` })}<div class="body">
  ${ds.length ? html`<div class="grp">${ds.map(deckRow)}</div>` : html`<div class="empty">${I('edit')}<p>Noch keine eigenen Decks.<br>Erstelle ein Deck und fülle es mit deinen Fragen.</p></div>`}
  <button class="btn pri" style="width:100%;margin-top:14px" data-a="newDeck">${I('plus')} Neues Deck erstellen</button>
- ${isLocalOnly() ? html`<p class="hint">Eigene Decks werden auf dem Server gespeichert – ohne Server-Verbindung nicht verfügbar.</p>` : ''}
+ ${isLocalOnly() ? html`<p class="hint">Deine Decks werden nur auf diesem Gerät gespeichert. Teilen per Code ist in dieser Version nicht verfügbar.</p>` : ''}
  ${isCreator() ? html`<p class="hint">${I('lock')} Ersteller-Status: Ein Deck-Name mit der Endung <b>.sdeck</b> erstellt ein geheimes SDeck.</p>` : ''}
  </div>`;
 };
@@ -103,7 +105,6 @@ A.createDeck = async () => {
   const n = val('#dkName');
   if (!n) return setErr('#dkErr', 'Der Deck-Name darf nicht leer sein.');
   if (/\.sdeck$/i.test(n) && !isCreator()) return setErr('#dkErr', 'Nur autorisierte Ersteller können SDecks erstellen. Wähle einen anderen Namen.');
-  needServer();
   let r: { id: string };
   try {
     r = await libCallWith<{ id: string }>('create_deck', { p_name: n });
@@ -125,7 +126,7 @@ A.deckMenu = (id) => {
  <button class="row tap" data-a="renameDeck" data-v="${id}">${I('edit')}<span class="tx t1">Deck umbenennen</span></button>
  ${d.sdeck
     ? html`<button class="row tap" data-a="sdCodes" data-v="${id}">${I('lock')}<span class="tx"><span class="t1">SDeck-Codes verwalten</span><span class="t2" style="display:block">Einmal-Codes generieren · Zugriff entziehen</span></span></button>`
-    : html`<button class="row tap" data-a="shareDeck" data-v="${id}">${I('share')}<span class="tx"><span class="t1">Deck teilen</span><span class="t2" style="display:block">${d.code ? 'Code: ' + d.code : 'Deck-Code generieren'}</span></span></button>`}
+    : isLocalOnly() ? '' : html`<button class="row tap" data-a="shareDeck" data-v="${id}">${I('share')}<span class="tx"><span class="t1">Deck teilen</span><span class="t2" style="display:block">${d.code ? 'Code: ' + d.code : 'Deck-Code generieren'}</span></span></button>`}
  <button class="row tap" data-a="delDeck" data-v="${id}" style="color:var(--bad)">${I('trash')}<span class="tx t1">Deck löschen</span></button></div></div>`;
   });
 };

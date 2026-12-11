@@ -7,6 +7,7 @@
  * Alles, was andere Benutzer betrifft (eigene Decks, Codes, Freunde, Lobbys), läuft über
  * den Server und benötigt eine Verbindung.
  */
+import { localLibCall } from './localLib';
 import { STANDARD_DECKS } from '../data/standardDecks';
 import type { Card, Deck, DeckKind, PoolCard } from '../game/types';
 import { KEYS, VERSION, type NotifCat } from '../config';
@@ -379,12 +380,24 @@ export async function loadLibrary(): Promise<void> {
 }
 /** Führt eine Bibliotheks-RPC aus und übernimmt die zurückgegebene Bibliothek. */
 export async function libCall(fn: string, args: Record<string, unknown>): Promise<void> {
+  if (isLocalOnly()) return void localCall(fn, args);
   takeLibrary(await rpc<LibResp>(fn, args));
 }
 export async function libCallWith<T extends object>(fn: string, args: Record<string, unknown>): Promise<T> {
+  if (isLocalOnly()) return { id: localCall(fn, args) } as unknown as T;
   const r = await rpc<T & { library: LibResp }>(fn, args);
   takeLibrary(r.library);
   return r;
+}
+
+/** Ohne Server: eigene Decks nur auf diesem Gerät (siehe localLib.ts). */
+function localCall(fn: string, args: Record<string, unknown>): string | undefined {
+  if (!me) return undefined;
+  const r = localLibCall(lib.own, fn, args);
+  lib = { ...lib, own: r.own };
+  ls.set(KEYS.library(me.id), lib);
+  emit('library');
+  return r.id;
 }
 
 function persistPrefs(): void {

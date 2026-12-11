@@ -20,6 +20,9 @@ kein «ß»), optional Englisch. Modusnamen bleiben englisch: *One Card*, *Wild 
   (`VOID_TIE_SCOPE = 'podium'`). TS (`src/game/scoring.ts`) und SQL (`_score_round`) müssen identisch
   bleiben – gemeinsame Testfälle in `src/game/scoring.cases.ts`.
 - Keine Push-Benachrichtigungen, kein Text-/Videochat, Sprachchat wird nie aufgezeichnet.
+- Veröffentlichung nur über GitHub (Pages), ohne Server (Entscheid 2026-12-11). Ohne Supabase-Variablen
+  läuft die App im lokalen Modus (`isLocalOnly()`): eigene Decks über `src/state/localLib.ts`, Online-Bereiche
+  ausgeblendet. Online-Code bleibt erhalten und funktionsfähig.
 - Keine kostenpflichtigen Dienste, keine Veröffentlichung und keine destruktiven Änderungen ohne Zustimmung.
 - Originalfragen (`data/Pass_Around_Kartenliste.txt`) nie umformulieren, ersetzen oder umsortieren.
   `src/data/standardDecks.ts` und die Seed-Migration werden mit `npm run cards:import` erzeugt.
