@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1.0 – 2026-12-11
+
+Reine GitHub-Version (ohne Server), Entscheid des Projektinhabers.
+
+- Eigene Decks und Karten funktionieren auch ohne Server: Erstellen, Bearbeiten, Duplizieren, Verschieben,
+  Löschen – gespeichert nur auf dem Gerät. Teilen per Code, Zusatzdecks und SDecks brauchen den Server.
+- Ohne Server werden Online-Bereich, Freunde, Benachrichtigungen und Online-Statistiken ausgeblendet.
+- Veröffentlichung über GitHub Pages automatisch nach jedem Merge in main (Notbremse: DEPLOY_ENABLED=false).
+
 ## 2.0.0 – 2026-12-10
 
 Neuaufbau als produktive Web-App auf Basis des bestätigten Prototyps.

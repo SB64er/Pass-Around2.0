@@ -14,6 +14,10 @@ Sprachchat. Für Erwachsene (18+); funktioniert auch ohne Konsum.
 - **Konto:** nur Spielername, an das Gerät gebunden. Freunde, In-App-Benachrichtigungen, Profil
   mit Statistik.
 
+**Veröffentlichung:** derzeit nur über GitHub Pages ohne Server (lokale Spiele und eigene Decks
+auf dem Gerät). Die Online-Funktionen sind gebaut und werden mit einem Supabase-Projekt aktiv –
+siehe [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 ## Schnellstart
 
 ```bash

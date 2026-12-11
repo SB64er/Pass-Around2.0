@@ -29,8 +29,8 @@ S.settings = () => {
  <div class="seg" role="radiogroup">${[['light', 'Hell'], ['dark', 'Dunkel'], ['system', 'System']].map(([k, l]) => html`<button class="${s.theme === k ? 'on' : ''}" data-a="setTheme" data-v="${k}" role="radio" aria-checked="${s.theme === k}">${t(l)}</button>`)}</div>
  <div class="lbl">Feedback</div>
  <div class="grp">${tgRow(t('Haptisches Feedback'), s.haptic, 'setTg', 'haptic', 'Vibration, sofern vom Gerät unterstützt')}${tgRow(t('Soundeffekte'), s.sound, 'setTg', 'sound')}</div>
- <div class="lbl">${t('Benachrichtigungen')} · nur innerhalb der App</div>
- <div class="grp">${(Object.entries(NCAT) as [NotifCat, string][]).map(([k, l]) => tgRow(l, s.notif[k], 'setNotif', k))}</div>
+ ${isLocalOnly() ? '' : html`<div class="lbl">${t('Benachrichtigungen')} · nur innerhalb der App</div>
+ <div class="grp">${(Object.entries(NCAT) as [NotifCat, string][]).map(([k, l]) => tgRow(l, s.notif[k], 'setNotif', k))}</div>`}
  <div class="lbl">Info</div>
  <div class="grp">${linkRow(t('Updates'), 'nav', 'updates', 'Neuerungen · nach Updates suchen', 'star')}${linkRow(t('Über Pass Around'), 'nav', 'about', 'Version ' + VERSION, 'info')}${linkRow(t('Spielregeln'), 'nav', 'rules', 'Regeln, Punktevergabe & Sonderfälle', 'book')}</div>
  <div class="lbl">Daten</div>
@@ -93,7 +93,7 @@ A.checkUpd = async () => {
 };
 S.about = () => html`${top(t('Über Pass Around'))}<div class="body" style="text-align:center"><div style="display:flex;justify-content:center;margin:18px 0">${appIcon(128)}</div>${WM}<p class="hint" style="font-size:15px;margin-top:14px">Das Fragen- und Kartenspiel für gute Runden – lokal mit einem Handy oder online mit Freunden. Für Erwachsene (18+). Funktioniert auch ohne Konsum.</p>
  <div class="grp" style="text-align:left;margin-top:16px"><div class="row"><span class="tx t1">Version</span><span class="t2">${VERSION}</span></div><div class="row"><span class="tx t1">Standardkarten</span><span class="t2">${STANDARD_DECKS.reduce((n, d) => n + d.cards.length, 0)} in ${STANDARD_DECKS.length} Decks</span></div><div class="row"><span class="tx t1">Konto</span><span class="t2">An dieses Gerät gebunden</span></div></div>
- <p class="hint">Sprachchat wird direkt zwischen den Geräten übertragen und nie aufgezeichnet. Es gibt keine Push-Benachrichtigungen, keine Werbung und keinen gespeicherten Spielverlauf.</p></div>`;
+ <p class="hint">${isLocalOnly() ? 'Diese Version läuft komplett auf deinem Gerät: Es werden keine Daten an einen Server gesendet. Keine Werbung, kein Tracking.' : 'Sprachchat wird direkt zwischen den Geräten übertragen und nie aufgezeichnet. Es gibt keine Push-Benachrichtigungen, keine Werbung und keinen gespeicherten Spielverlauf.'}</p></div>`;
 S.rules = () => html`${top(t('Spielregeln'))}<div class="body doc">${RULES_HTML}</div>`;
 
 /* ============ PROFIL ============ */
@@ -105,13 +105,13 @@ S.profile = () => {
  <button data-a="pickAv" style="border:0;background:none;cursor:pointer;padding:0" aria-label="Avatar ändern">${avHTML(me.name, me.avatar, 'lg me')}</button>
  <h1 style="font:800 28px/1.1 var(--br)">${me.name}</h1><div style="display:flex;gap:8px"><button class="btn sm" data-a="pickAv">Avatar</button><button class="btn sm" data-a="renameMe">Name ändern</button></div></div>
  <div class="lbl">${t('Statistiken')}</div>
- <div class="g2">${([[st.online, 'Online-Spiele'], [st.rounds, 'Gespielte Runden'], [st.baWins, 'Best-Answer-Siege'], [st.points, 'Gesammelte Punkte'], [cardsN, 'Eigene Karten'], [own.length, 'Eigene Decks']] as [number, string][]).map(([v, l]) => html`<div class="stat"><b>${v}</b><span>${l}</span></div>`)}</div>
- <div class="lbl">${t('Beste Antwort')}</div>
+ <div class="g2">${((isLocalOnly() ? [[st.rounds, 'Gespielte Runden'], [cardsN, 'Eigene Karten'], [own.length, 'Eigene Decks']] : [[st.online, 'Online-Spiele'], [st.rounds, 'Gespielte Runden'], [st.baWins, 'Best-Answer-Siege'], [st.points, 'Gesammelte Punkte'], [cardsN, 'Eigene Karten'], [own.length, 'Eigene Decks']]) as [number, string][]).map(([v, l]) => html`<div class="stat"><b>${v}</b><span>${l}</span></div>`)}</div>
+ ${isLocalOnly() ? '' : html`<div class="lbl">${t('Beste Antwort')}</div>`}
  ${me.best
     ? html`<div class="best"><div class="qx">${me.best.q}</div><p>«${me.best.a}»</p><div class="pill" style="margin-top:12px;background:rgba(4,20,11,.12);color:var(--gI)">${I('star')} ${me.best.votes} ${me.best.votes === 1 ? 'Stimme' : 'Stimmen'}</div></div>`
-    : html`<div class="ans"><p class="hint" style="margin:0">Gewinne eine Runde in Best Answer Online – deine stärkste Siegerantwort erscheint hier.</p></div>`}
+    : isLocalOnly() ? '' : html`<div class="ans"><p class="hint" style="margin:0">Gewinne eine Runde in Best Answer Online – deine stärkste Siegerantwort erscheint hier.</p></div>`}
  <div class="lbl">Konto</div>
- <div class="grp">${linkRow(t('Freunde'), 'nav', 'friends', `${social.friends.length} Freunde${social.incoming.length ? ` · ${social.incoming.length} Anfrage${social.incoming.length > 1 ? 'n' : ''}` : ''}`, 'users')}
+ <div class="grp">${isLocalOnly() ? '' : linkRow(t('Freunde'), 'nav', 'friends', `${social.friends.length} Freunde${social.incoming.length ? ` · ${social.incoming.length} Anfrage${social.incoming.length > 1 ? 'n' : ''}` : ''}`, 'users')}
  <button class="row tap" data-a="logout">${I('door')}<span class="tx t1">${t('Abmelden')}</span></button>
  <button class="row tap" data-a="delAcc" style="color:var(--bad)">${I('trash')}<span class="tx t1">Benutzerkonto löschen</span></button></div>
  <p class="hint">Dein Konto ist an dieses Gerät gebunden (Anmeldung per Spielername, ohne Passwort). Nach dem Abmelden kannst du es auf diesem Gerät wieder auswählen.</p></div>`;

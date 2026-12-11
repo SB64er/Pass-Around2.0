@@ -1,7 +1,24 @@
 # Einrichtung und Veröffentlichung
 
-Nichts davon passiert automatisch. Veröffentlichung und Datenbank-Migrationen sind gesperrt, bis
-sie ausdrücklich freigeschaltet werden.
+## Aktuell: nur GitHub (ohne Server)
+
+Entscheid 2026-12-11: Die App wird nur über GitHub veröffentlicht. Dann gibt es lokale Spiele,
+Standarddecks und eigene Decks auf dem Gerät; Online-Spiele, Freunde, Sprachchat, Deck-Codes und
+SDecks brauchen Supabase und sind ausgeblendet.
+
+1. *Settings → Pages → Source:* «GitHub Actions» wählen (einmalig).
+2. Jeder Merge in `main` veröffentlicht automatisch (Workflow «Deploy»). Adresse:
+   `https://<benutzer>.github.io/<repository>/`.
+3. Notbremse: Repository-Variable `DEPLOY_ENABLED=false`. Rollback: *Actions → Deploy → Run workflow*
+   mit `ref` = früherer Commit.
+
+Supabase kann später ohne Neubau ergänzt werden (Abschnitt 1 unten, dann `VITE_SUPABASE_URL` und
+`VITE_SUPABASE_ANON_KEY` als Repository-Variablen setzen). Eigene Decks, die nur auf dem Gerät
+gespeichert sind, werden dabei nicht automatisch hochgeladen.
+
+---
+
+Die folgenden Abschnitte gelten nur für die volle Version mit Server.
 
 ## 1. Supabase-Projekt (kostenloser Plan reicht)
 
@@ -35,7 +52,6 @@ hinter allen Firewalls. Für mehr Zuverlässigkeit:
 1. *Settings → Pages → Source:* «GitHub Actions».
 2. *Settings → Secrets and variables → Actions → Variables:*
    - `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (öffentliche Werte)
-   - `DEPLOY_ENABLED` = `true` (Sperre aufheben)
    - optional `BASE_PATH` (Standard `/<Repository-Name>/`; bei eigener Domain `/`)
 3. Optional *Settings → Environments → github-pages:* «Required reviewers» = du selbst.
 4. *Actions → Deploy → Run workflow*. Die App ist danach unter der festen Adresse

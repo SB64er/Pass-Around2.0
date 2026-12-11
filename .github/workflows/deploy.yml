@@ -1,15 +1,19 @@
-# Veröffentlichung auf GitHub Pages – GESPERRT bis zur Freigabe:
-#  1. Repository-Variable DEPLOY_ENABLED=true setzen (Settings → Secrets and variables → Actions → Variables)
-#  2. Variablen VITE_SUPABASE_URL und VITE_SUPABASE_ANON_KEY setzen (öffentliche Werte)
-#  3. Settings → Pages → Source: «GitHub Actions»; optional Environment «github-pages» mit Freigabe-Pflicht
-# Start nur manuell. Rollback: Workflow erneut starten und bei «ref» einen früheren Tag/Commit angeben.
+# Veröffentlichung auf GitHub Pages (nur GitHub, ohne Server).
+#  - Läuft automatisch nach jedem Merge in main (Merge = Freigabe) und manuell.
+#  - Voraussetzung: Settings → Pages → Source: «GitHub Actions».
+#  - Notbremse: Repository-Variable DEPLOY_ENABLED=false stoppt alle Veröffentlichungen.
+#  - Rollback: Actions → Deploy → Run workflow, bei «ref» einen früheren Commit/Tag angeben.
+#  - Ohne VITE_SUPABASE_URL/VITE_SUPABASE_ANON_KEY entsteht die rein lokale Version
+#    (lokale Spiele, eigene Decks auf dem Gerät). Mit diesen Variablen: volle Online-Version.
 name: Deploy
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       ref:
-        description: 'Tag, Branch oder Commit (leer = main). Für Rollback eine frühere Version angeben.'
+        description: 'Commit, Tag oder Branch (leer = main). Für Rollback eine frühere Version angeben.'
         required: false
         default: ''
 
@@ -24,12 +28,12 @@ concurrency:
 
 jobs:
   build:
-    if: vars.DEPLOY_ENABLED == 'true'
+    if: vars.DEPLOY_ENABLED != 'false'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref || 'main' }}
+          ref: ${{ inputs.ref || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22

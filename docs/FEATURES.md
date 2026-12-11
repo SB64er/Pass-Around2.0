@@ -1,4 +1,8 @@
-# Funktionsstatus (Version 2.0.0)
+# Funktionsstatus (Version 2.1.0)
+
+**Veröffentlicht wird derzeit nur die GitHub-Version ohne Server:** lokale Spiele, Standarddecks,
+eigene Decks auf dem Gerät, Einstellungen, Offline-Betrieb. Alle Zeilen unten mit Online, Freunden,
+Benachrichtigungen, Deck-Codes und SDecks sind fertig gebaut, aber erst mit einem Supabase-Projekt aktiv.
 
 Legende: ✅ umgesetzt und automatisch getestet · 🟡 umgesetzt, Test nur teilweise möglich ·
 ⏳ braucht Einrichtung durch den Projektinhaber
@@ -20,14 +24,14 @@ Legende: ✅ umgesetzt und automatisch getestet · 🟡 umgesetzt, Test nur teil
 | Online | Sprachchat (Mikro an/aus, andere stumm, Sprechanzeige, keine Aufnahme) | 🟡 | Typprüfung/Build; Audio nur auf echten Geräten mit Supabase prüfbar |
 | Online | TURN für schwierige Netze | ⏳ | optional, Cloudflare-Konto nötig |
 | Decks | Standarddecks (85 Originalkarten, unverändert), an/aus, Einzelkarten | ✅ | DB-Tests, Import-Skript |
-| Decks | Eigene Decks/Karten: erstellen, bearbeiten, löschen, duplizieren, verschieben | ✅ | DB-Tests |
+| Decks | Eigene Decks/Karten: erstellen, bearbeiten, löschen, duplizieren, verschieben (mit Server oder nur auf dem Gerät) | ✅ | DB-Tests, Unit-Tests lokale Variante, Browser-Test |
 | Decks | Deck-Codes (mehrfach), Vorschau, Installation live oder feste Kopie | ✅ | DB-Tests |
 | Decks | SDecks: nur Ersteller, `.sdeck`, Einmalcodes (auch gleichzeitig), immer live, Zugriff entziehen | ✅ | DB-Tests inkl. 6 gleichzeitiger Einlösungen |
 | Sozial | Freunde: Suche, Anfragen, Online-Status, Einladungen in Lobbys | ✅ | DB-Tests |
 | Sozial | In-App-Benachrichtigungen (5 Kategorien, abschaltbar), keine Push | ✅ | DB-Tests |
 | Einstellungen | Kartenauswahl, Sprache, Erscheinungsbild, Haptik, Sound, Benachrichtigungen, Updates, Über, Version, Daten zurücksetzen | 🟡 | Browser-Test Kartenauswahl; übrige Sichtprüfung |
 | Sicherheit | RLS, nur RPCs, serverseitige Prüfungen, Rate-Limits, XSS-Schutz | ✅ | DB-Sicherheitstests, Unit-Tests Templating |
-| Betrieb | CI, gesperrtes Deployment, Rollback, DB-Migrations-Workflow | ⏳ | Workflows geschrieben; laufen erst nach Freischaltung |
+| Betrieb | CI, Veröffentlichung über GitHub Pages nach Merge, Rollback, DB-Migrations-Workflow | ⏳ | CI läuft; Pages braucht einmalig Source «GitHub Actions» |
 
 ## Bekannte Grenzen
 
