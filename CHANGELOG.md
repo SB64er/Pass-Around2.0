@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.0 – 2026-12-11
+
+- Online-Modus aktiviert: Der Produktions-Build verbindet sich mit dem Supabase-Projekt (öffentliche Werte in
+  `.env.production`). Online-Lobbys, Freunde, Benachrichtigungen, Deck-Codes, SDecks und Sprachchat sind sichtbar.
+- Konten aus der Version ohne Server werden beim ersten Anmelden übernommen (Name, Avatar, Einstellungen, eigene Decks).
+
 ## 2.1.0 – 2026-12-11
 
 Reine GitHub-Version (ohne Server), Entscheid des Projektinhabers.

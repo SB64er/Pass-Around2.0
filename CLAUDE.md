@@ -20,7 +20,8 @@ kein «ß»), optional Englisch. Modusnamen bleiben englisch: *One Card*, *Wild 
   (`VOID_TIE_SCOPE = 'podium'`). TS (`src/game/scoring.ts`) und SQL (`_score_round`) müssen identisch
   bleiben – gemeinsame Testfälle in `src/game/scoring.cases.ts`.
 - Keine Push-Benachrichtigungen, kein Text-/Videochat, Sprachchat wird nie aufgezeichnet.
-- Veröffentlichung nur über GitHub (Pages), ohne Server (Entscheid 2026-12-11). Ohne Supabase-Variablen
+- Veröffentlichung über GitHub Pages + kostenloses Supabase (Entscheid 2026-12-11; öffentliche Werte in
+  `.env.production`). Vorher kurz «nur GitHub, ohne Server» – der lokale Modus bleibt erhalten: Ohne Supabase-Werte
   läuft die App im lokalen Modus (`isLocalOnly()`): eigene Decks über `src/state/localLib.ts`, Online-Bereiche
   ausgeblendet. Online-Code bleibt erhalten und funktionsfähig.
 - Keine kostenpflichtigen Dienste, keine Veröffentlichung und keine destruktiven Änderungen ohne Zustimmung.

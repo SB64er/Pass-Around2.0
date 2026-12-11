@@ -173,6 +173,11 @@ export async function boot(): Promise<boolean> {
   const cid = ls.get<string>(KEYS.current);
   const cached = cid ? ls.get<Profile>(KEYS.profile(cid)) : null;
   if (cached && cached.id.startsWith('local-')) {
+    // Server inzwischen eingerichtet: lokales Konto beim nächsten Anmelden übernehmen (siehe login)
+    if (backendConfigured()) {
+      applySettings();
+      return false;
+    }
     setMe(cached);
     return true;
   }
@@ -232,9 +237,33 @@ export async function login(name: string): Promise<void> {
     }
   }
   if (!s) await signInAnon();
-  const p = await rpc<Profile>('register', { p_name: n, p_avatar: Math.floor(Math.random() * 12) });
+  // gleichnamiges lokales Konto (aus der Version ohne Server) übernehmen: Avatar, Einstellungen, eigene Decks
+  const old = deviceAccounts().find((a) => a.local && a.name.toLowerCase() === n.toLowerCase());
+  const oldP = old ? ls.get<Profile>(KEYS.profile(old.id)) : null;
+  const p = await rpc<Profile>('register', { p_name: n, p_avatar: oldP?.avatar ?? Math.floor(Math.random() * 12) });
+  if (old) {
+    const oldSettings = ls.get<Settings>(KEYS.settings(old.id));
+    if (oldSettings) ls.set(KEYS.settings(p.id), oldSettings);
+  }
   setMe(p);
+  if (old) await adoptLocalAccount(old.id);
   await syncAll();
+}
+
+/** Lädt eigene Decks eines lokalen Kontos auf den Server und entfernt das lokale Konto. */
+async function adoptLocalAccount(localId: string): Promise<void> {
+  const oldLib = ls.get<Library>(KEYS.library(localId));
+  for (const d of oldLib?.own ?? []) {
+    try {
+      const r = await rpc<{ id: string }>('create_deck', { p_name: d.name });
+      for (const c of d.cards) await rpc('add_card', { p_deck: r.id, p_text: c.text });
+    } catch (e) {
+      console.warn('adopt', e);
+    }
+  }
+  if (me && settings) void rpc('save_settings', { p_settings: settings }).catch(() => {});
+  for (const k of [KEYS.profile(localId), KEYS.settings(localId), KEYS.library(localId), KEYS.prefs(localId), KEYS.pendingRounds(localId)]) ls.del(k);
+  forgetAccount(localId);
 }
 
 /** Speichert die Sitzung des aktuellen Kontos, damit es später wieder gewählt werden kann. */
@@ -247,6 +276,7 @@ async function stashCurrent(): Promise<void> {
 export async function switchAccount(id: string): Promise<void> {
   const a = deviceAccounts().find((x) => x.id === id);
   if (!a) throw new AppError('USER_NOT_FOUND');
+  if (a.local && backendConfigured()) return login(a.name); // lokales Konto auf den Server übernehmen
   if (a.local) {
     const p = ls.get<Profile>(KEYS.profile(id));
     if (!p) throw new AppError('USER_NOT_FOUND');

@@ -41,10 +41,14 @@ jobs:
       - run: npm ci
       - run: npm run typecheck && npm test
       - name: Build
-        run: npm run build
+        # Supabase-Werte stehen in .env.production (öffentlich). Repository-Variablen überschreiben sie nur, wenn gesetzt.
+        run: |
+          if [ -n "$URL_VAR" ]; then export VITE_SUPABASE_URL="$URL_VAR"; fi
+          if [ -n "$KEY_VAR" ]; then export VITE_SUPABASE_ANON_KEY="$KEY_VAR"; fi
+          npm run build
         env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          URL_VAR: ${{ vars.VITE_SUPABASE_URL }}
+          KEY_VAR: ${{ vars.VITE_SUPABASE_ANON_KEY }}
           # ohne eigene Domain liegt die App unter /<Repository-Name>/
           BASE_PATH: ${{ vars.BASE_PATH || format('/{0}/', github.event.repository.name) }}
       - uses: actions/upload-pages-artifact@v3
