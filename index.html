@@ -18,6 +18,9 @@
     <script>
       // Darstellung vor dem ersten Rendern setzen (kein Aufblitzen).
       try {
+        if (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) document.documentElement.classList.add('standalone');
+      } catch (e) {}
+      try {
         if (localStorage.getItem('pa2.theme') === 'light') {
           document.documentElement.setAttribute('data-pa', 'light');
           document.querySelector('meta[name=theme-color]').content = '#f2f2f7';
