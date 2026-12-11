@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.1 – 2026-12-11
+
+- Sprachchat: Zugriffsregel für den privaten Kanal korrigiert (Migration `20261211000100_voice_policy.sql`) –
+  die bisherige Regel durfte die Lobby-Mitglieder nicht lesen, der Kanal liess sich nicht abonnieren.
+- iPhone (Web-App auf dem Home-Bildschirm): Mikrofon kann per Tippen auf den Mikrofon-Button erneut angefragt
+  werden, Wiedergabe wird beim Tippen freigeschaltet, Audio-Elemente liegen im Dokument, Sprechanzeige der
+  anderen ohne AudioContext (verhinderte auf iOS die Wiedergabe).
+
 ## 2.2.0 – 2026-12-11
 
 - Online-Modus aktiviert: Der Produktions-Build verbindet sich mit dem Supabase-Projekt (öffentliche Werte in

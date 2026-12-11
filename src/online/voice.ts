@@ -16,7 +16,6 @@ type Status = 'off' | 'connecting' | 'on' | 'denied' | 'error';
 interface Peer {
   pc: RTCPeerConnection;
   audio: HTMLAudioElement;
-  analyser?: AnalyserNode;
   makingOffer: boolean;
   ignoreOffer: boolean;
 }
@@ -79,15 +78,7 @@ async function join(lobbyId: string, myId: string): Promise<void> {
     } catch {
       /* ohne TURN weiter (STUN reicht in den meisten Netzen) */
     }
-    try {
-      local = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
-      local.getAudioTracks().forEach((t) => (t.enabled = state.mic));
-      localAnalyser = analyse(local) ?? null;
-    } catch {
-      local = null;
-      state.mic = false;
-      state.status = 'denied';
-    }
+    await getMic();
     if (state.lobbyId !== lobbyId) return;
     await c.realtime.setAuth();
     const ch = c.channel('voice:' + lobbyId, { config: { private: true, broadcast: { self: false } } });
@@ -101,7 +92,7 @@ async function join(lobbyId: string, myId: string): Promise<void> {
     });
     ch.subscribe((s) => {
       if (s === 'SUBSCRIBED') {
-        if (state.status === 'connecting') state.status = 'on';
+        if (state.status === 'connecting' || state.status === 'error') state.status = local ? 'on' : 'denied';
         void ch.send({ type: 'broadcast', event: 'hello', payload: { from: myId } });
         sendMic();
         for (const p of members) if (p.id !== myId && myId < p.id && !peers.has(p.id)) void connect(p.id);
@@ -137,6 +128,60 @@ export function leave(): void {
   state.speaking.clear();
   state.remoteMicOff.clear();
   emit();
+}
+
+const MIC: MediaStreamConstraints = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false };
+/** Mikrofon anfordern. iPhone-Web-Apps erlauben das oft nur direkt nach einem Tippen – daher wiederholbar. */
+async function getMic(): Promise<boolean> {
+  if (local) return true;
+  try {
+    local = await navigator.mediaDevices.getUserMedia(MIC);
+  } catch {
+    local = null;
+    state.mic = false;
+    if (state.status !== 'off') state.status = 'denied';
+    emit();
+    return false;
+  }
+  state.mic = true;
+  local.getAudioTracks().forEach((t) => (t.enabled = true));
+  localAnalyser = analyse(local) ?? null;
+  // bestehende Verbindungen: Spur nachreichen (löst Neuverhandlung aus)
+  for (const p of peers.values()) local.getTracks().forEach((t) => p.pc.addTrack(t, local!));
+  if (state.status === 'denied') state.status = channel ? 'on' : 'connecting';
+  sendMic();
+  emit();
+  return true;
+}
+/** Vom Mikrofon-Button (Tippen = Benutzergeste): Berechtigung erneut anfragen und Wiedergabe freischalten. */
+export async function requestMic(): Promise<boolean> {
+  unlockAudio();
+  return getMic();
+}
+
+/** iOS: Wiedergabe startet erst nach einer Benutzergeste – bei jedem Tippen pausierte Audios fortsetzen. */
+export function unlockAudio(): void {
+  if (ac && ac.state === 'suspended') void ac.resume().catch(() => {});
+  for (const p of peers.values()) if (p.audio.paused && p.audio.srcObject) void p.audio.play().catch(() => {});
+}
+document.addEventListener('pointerdown', () => {
+  if (peers.size) unlockAudio();
+}, { capture: true, passive: true });
+
+let audioBox: HTMLElement | null = null;
+function audioEl(): HTMLAudioElement {
+  // iOS spielt WebRTC-Audio zuverlässiger aus Elementen im Dokument
+  if (!audioBox) {
+    audioBox = document.createElement('div');
+    audioBox.setAttribute('aria-hidden', 'true');
+    audioBox.style.cssText = 'position:fixed;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none';
+    document.body.appendChild(audioBox);
+  }
+  const a = document.createElement('audio');
+  a.autoplay = true;
+  a.setAttribute('playsinline', '');
+  audioBox.appendChild(a);
+  return a;
 }
 
 export function setMic(on: boolean): boolean {
@@ -181,9 +226,7 @@ function peer(id: string): Peer {
   let p = peers.get(id);
   if (p) return p;
   const pc = new RTCPeerConnection({ iceServers });
-  const audio = new Audio();
-  audio.autoplay = true;
-  audio.setAttribute('playsinline', '');
+  const audio = audioEl();
   audio.muted = state.muted.has(id);
   p = { pc, audio, makingOffer: false, ignoreOffer: false };
   peers.set(id, p);
@@ -193,8 +236,6 @@ function peer(id: string): Peer {
     const stream = ev.streams[0] ?? new MediaStream([ev.track]);
     audio.srcObject = stream;
     void audio.play().catch(() => {});
-    const pp = peers.get(id);
-    if (pp) pp.analyser = analyse(stream);
   };
   pc.onicecandidate = (ev) => {
     if (ev.candidate) send(id, { ice: ev.candidate.toJSON() });
@@ -258,6 +299,7 @@ function closePeer(id: string): void {
   if (!p) return;
   p.pc.close();
   p.audio.srcObject = null;
+  p.audio.remove();
   peers.delete(id);
   state.speaking.delete(id);
 }
@@ -286,14 +328,24 @@ function level(an?: AnalyserNode | null): number {
   }
   return Math.sqrt(sum / buf.length);
 }
+/** Pegel der Gegenstelle aus WebRTC selbst (ohne AudioContext). */
+function remoteLevel(p: Peer): number {
+  let max = 0;
+  for (const r of p.pc.getReceivers()) {
+    if (r.track?.kind !== 'audio' || typeof r.getSynchronizationSources !== 'function') continue;
+    for (const src of r.getSynchronizationSources()) if (Date.now() - src.timestamp < 1000) max = Math.max(max, src.audioLevel ?? 0);
+  }
+  return max;
+}
 function measure(): void {
   if (ac && ac.state === 'suspended') void ac.resume().catch(() => {});
   const next = new Set<string>();
   if (state.mic && level(localAnalyser) > 0.04) next.add(state.myId);
-  for (const [id, p] of peers) if (!state.muted.has(id) && level(p.analyser) > 0.04) next.add(id);
+  for (const [id, p] of peers) if (!state.muted.has(id) && remoteLevel(p) > 0.02) next.add(id);
   const changed = next.size !== state.speaking.size || [...next].some((x) => !state.speaking.has(x));
   if (!changed) return;
   state.speaking = next;
   // nur die Sprech-Ringe aktualisieren, ohne Neuaufbau des Bildschirms
   document.querySelectorAll<HTMLElement>('.vav[data-sp]').forEach((el) => el.classList.toggle('spk', next.has(el.dataset.sp ?? '')));
 }
+export const hasMic = (): boolean => !!local;

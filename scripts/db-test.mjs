@@ -534,6 +534,14 @@ await test('Nicht-Mitglieder sehen keinen Lobbyzustand', async () => {
   await rpc(anna, 'dissolve_lobby', { p_lobby: id });
 });
 
+await test('Sprachkanal: nur Lobby-Mitglieder (Prüfung als angemeldeter Benutzer)', async () => {
+  const id = await lobbyWith('one', [anna]);
+  assert.equal(await rpc(anna, 'voice_allowed', { p_topic: 'voice:' + id }), true);
+  assert.equal(await rpc(cara, 'voice_allowed', { p_topic: 'voice:' + id }), false);
+  assert.equal(await rpc(anna, 'voice_allowed', { p_topic: 'other:' + id }), false);
+  await rpc(anna, 'dissolve_lobby', { p_lobby: id });
+});
+
 // ---------------------------------------------------------------------------
 console.log('\nKonto löschen');
 // ---------------------------------------------------------------------------
