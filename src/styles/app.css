@@ -21,7 +21,13 @@ button{-webkit-appearance:none;appearance:none}
 svg{width:22px;height:22px;flex:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-#app{position:fixed;inset:0;bottom:auto;height:var(--app-h,100%);margin:0 auto;max-width:560px;overflow:hidden;background:var(--bg)}
+#app{position:fixed;inset:0;margin:0 auto;max-width:560px;overflow:hidden;background:var(--bg)}
+/* iOS 26, Web-App auf dem Home-Bildschirm (viewport-fit=cover + black-translucent): WebKit-Bug 301108 –
+   der Viewport ist um die Statusleiste zu kurz, solange das Dokument kürzer als der Bildschirm ist, und
+   fixierte Inhalte werden an dieser Kante abgeschnitten. Ist das Dokument mindestens bildschirmhoch,
+   erhält es den vollen Viewport. min() verhindert Scrollen, wenn kein oberer Inset existiert. */
+html.standalone{min-height:min(100lvh,calc(100% + env(safe-area-inset-top,0px)))}
+@media (display-mode:standalone){html{min-height:min(100lvh,calc(100% + env(safe-area-inset-top,0px)))}}
 .scr{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
 .scr.fwd{animation:pushIn .42s cubic-bezier(.2,.9,.25,1) both;box-shadow:-20px 0 40px rgba(0,0,0,.35)}
 .scr.old.fwd-out{animation:pushOut .42s cubic-bezier(.2,.9,.25,1) both}

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.3 – 2026-12-11
+
+- Schwarzer Balken unten (iPhone-Web-App, iOS 26) global behoben: Ursache ist WebKit-Bug 301108 – der Viewport
+  ist um die Statusleiste zu kurz, solange das Dokument kürzer als der Bildschirm ist. Das Dokument ist im
+  Standalone-Modus jetzt mindestens bildschirmhoch (CSS in `app.css`), dann gibt iOS den vollen Viewport frei.
+  Die Höhenkorrektur per JavaScript aus 2.2.2 ist entfernt (sie schnitt Inhalte ab).
+
 ## 2.2.2 – 2026-12-11
 
 - Startseite füllt den ganzen Bildschirm: Als Web-App auf dem iPhone-Home-Bildschirm meldet iOS teils eine um die
